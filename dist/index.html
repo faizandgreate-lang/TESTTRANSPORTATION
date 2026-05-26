@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Transportation Care-Pro | Driver Schedules</title>
+  <meta name="description" content="Premium driver scheduling and profile management portal for Transportation Care-Pro. Manage iqamas, vehicle details, day offs, and daily trips.">
+  <!-- Google Fonts: Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Custom Styles -->
+  <script type="module" crossorigin src="/assets/index-1raAaM2y.js"></script>
+  <link rel="modulepreload" crossorigin href="/assets/auth-D5T0tqJQ.js">
+  <link rel="stylesheet" crossorigin href="/assets/auth-CoXdw64n.css">
+</head>
+<body data-page-title="hubPageTitle">
+  <div class="app-container">
+    
+    <!-- Sidebar Area -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="logo-area">
+          <img src="/assets/logo-Cwq-oXTu.png" alt="Care-Pro Logo" class="logo-img">
+        </div>
+        <button id="theme-toggle" class="icon-btn" aria-label="Toggle Theme">
+          <i class="fa-solid fa-moon"></i>
+        </button>
+      </div>
+
+      <!-- Quick Stats Card -->
+      <div class="quick-stats-card">
+        <div class="stat-item">
+          <span class="stat-label" data-i18n="statTotal">Total</span>
+          <span class="stat-value" id="stat-total">0</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label" data-i18n="statOnDuty">On Duty</span>
+          <span class="stat-value text-success" id="stat-duty">0</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label" data-i18n="statOffDuty">Off Duty</span>
+          <span class="stat-value text-warning" id="stat-off">0</span>
+        </div>
+      </div>
+
+      <!-- Search & Filters -->
+      <div class="search-container">
+        <div class="search-input-wrapper">
+          <i class="fa-solid fa-magnifying-glass search-icon"></i>
+          <input type="text" id="driver-search" data-i18n-placeholder="searchPlaceholder" placeholder="Search drivers or clients..." autocomplete="off">
+          <button id="clear-search" class="clear-btn" style="display: none;">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Client Search Results (shown when searching by client name) -->
+      <div id="client-results" class="client-results-wrapper" style="display: none;">
+        <div class="client-results-header">
+          <h4><i class="fa-solid fa-building"></i> <span data-i18n="clientResults">Client Schedule Results</span></h4>
+          <button id="close-client-results" class="clear-btn"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div id="client-results-list" class="client-results-list">
+          <!-- Dynamically populated client trip results -->
+        </div>
+      </div>
+
+      <!-- Driver List -->
+      <div class="driver-list-wrapper">
+        <div id="driver-list" class="driver-list">
+          <!-- Dynamically populated driver items -->
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-content" id="main-content-panel">
+      <!-- Sync Button & Header actions -->
+      <header class="main-header">
+        <button id="back-to-list-btn" class="btn btn-secondary back-to-list-btn">
+          <i class="fa-solid fa-arrow-left"></i>
+          <span data-i18n="driversBack">Drivers</span>
+        </button>
+        <div class="header-title">
+          <h1 data-i18n="driverHub">Driver Hub</h1>
+          <p id="current-date-display">Monday, May 25, 2026</p>
+        </div>
+        <div class="header-actions">
+          <div id="lang-toggle" class="lang-toggle"></div>
+          <a href="login.html" class="btn btn-primary" data-i18n="login">
+            <i class="fa-solid fa-right-to-bracket"></i>
+            <span>Login</span>
+          </a>
+          <button id="sync-sheets-btn" class="btn btn-secondary">
+            <i class="fa-solid fa-arrows-rotate"></i>
+            <span data-i18n="syncSheets">Sync Live Sheets</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Profile & Schedule display -->
+      <div id="content-display" class="content-display" style="display: none;">
+        
+        <!-- Driver Profile Header Card -->
+        <section class="profile-header-card glass-panel">
+          <div class="profile-avatar-area">
+            <div class="profile-avatar" id="driver-avatar">IM</div>
+            <div class="profile-status-badge active" id="driver-status-badge">
+              <i class="fa-solid fa-circle"></i> <span data-i18n="onDutyToday">On Duty Today</span>
+            </div>
+          </div>
+          <div class="profile-meta">
+            <h2 id="driver-name">ISMAIL</h2>
+            <div class="profile-pills">
+              <span class="pill"><i class="fa-solid fa-id-card"></i> <span data-i18n="iqama">Iqama</span>: <strong id="pill-iqama">-</strong></span>
+              <span class="pill"><i class="fa-solid fa-truck-pickup"></i> <span data-i18n="vehicle">Vehicle</span>: <strong id="pill-vehicle">-</strong></span>
+              <span class="pill"><i class="fa-solid fa-calendar-day"></i> <span data-i18n="dayOff">Day Off</span>: <strong id="pill-dayoff">-</strong></span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Driver Details Grid -->
+        <section class="details-grid-section">
+          <h3><i class="fa-solid fa-circle-info"></i> <span data-i18n="driverDetailsHub">Driver Details</span></h3>
+          <div id="details-grid" class="details-grid"></div>
+        </section>
+
+        <!-- Driver Schedule Section -->
+        <section class="schedule-section">
+          <div class="schedule-section-header">
+            <h3><i class="fa-solid fa-clock-rotate-left"></i> <span data-i18n="dailyTripSchedule">Daily Trip Schedule</span></h3>
+            <span class="schedule-count-pill" id="schedule-count">0 Trips</span>
+          </div>
+
+          <div class="schedule-container glass-panel">
+            <div id="schedule-timeline" class="timeline">
+              <!-- Dynamically populated timeline nodes -->
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- Welcome / Empty State Screen -->
+      <div id="empty-state" class="empty-state">
+        <div class="empty-state-content glass-panel">
+          <div class="empty-illustration">
+            <i class="fa-solid fa-route"></i>
+          </div>
+          <h2 data-i18n="welcomeHub">Welcome to Care-Pro Transportation</h2>
+          <p data-i18n="welcomeHubDesc">Select a driver from the sidebar to view their full schedule and all details from your Google Sheet.</p>
+          <div class="shortcuts-guide">
+            <div class="guide-item"><i class="fa-solid fa-magnifying-glass"></i> <span data-i18n="guideSearch">Search by driver name, vehicle ID, or rest days</span></div>
+            <div class="guide-item"><i class="fa-solid fa-rotate"></i> <span data-i18n="guideSync">Sync live spreadsheet data instantly</span></div>
+            <div class="guide-item"><i class="fa-solid fa-moon"></i> <span data-i18n="guideTheme">Switch themes for night operation</span></div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- Loading Overlay Spinner -->
+  <div id="loading-overlay" class="loading-overlay">
+    <div class="spinner-container">
+      <div class="spinner"></div>
+      <p data-i18n="connectingSheets">Syncing Live Google Sheet Data...</p>
+    </div>
+  </div>
+
+  <!-- Toast Notification System -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- Script Modules -->
+</body>
+</html>

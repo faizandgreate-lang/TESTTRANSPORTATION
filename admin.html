@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#3b82f6">
+  <link rel="manifest" href="manifest.json">
+  <title>Admin Dashboard | Care-Pro</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-page-title="adminPageTitle">
+  <header class="portal-header">
+    <div class="portal-header-left">
+      <img src="logo.png" alt="Logo" class="portal-logo" onerror="this.style.display='none'">
+      <div>
+        <h1 data-i18n="adminDashboard">Admin Dashboard</h1>
+        <p data-i18n="welcomeAdmin">Manage driver requests and reply in real time</p>
+      </div>
+    </div>
+    <div class="portal-header-actions">
+      <div id="lang-toggle" class="lang-toggle"></div>
+      <button type="button" class="icon-btn notif-btn" id="notif-btn">
+        <i class="fa-solid fa-bell"></i>
+        <span class="notif-badge" id="notif-badge" style="display:none">0</span>
+      </button>
+      <button type="button" id="theme-toggle" class="icon-btn"><i class="fa-solid fa-moon"></i></button>
+      <a href="index.html" class="btn btn-secondary btn-sm" data-i18n="scheduleHub">Schedule Hub</a>
+      <button type="button" id="logout-btn" class="btn btn-secondary btn-sm" data-i18n="logout">Logout</button>
+    </div>
+  </header>
+
+  <div class="admin-stats-row">
+    <div class="stat-card glass-panel">
+      <span class="stat-label" data-i18n="totalDrivers">Total Drivers</span>
+      <span class="stat-value" id="admin-stat-drivers">0</span>
+    </div>
+    <div class="stat-card glass-panel">
+      <span class="stat-label" data-i18n="pendingRequests">Pending</span>
+      <span class="stat-value text-warning" id="admin-stat-pending">0</span>
+    </div>
+    <button type="button" id="sync-sheets-btn" class="btn btn-secondary">
+      <i class="fa-solid fa-arrows-rotate"></i>
+      <span data-i18n="syncSheets">Sync Live Sheets</span>
+    </button>
+  </div>
+
+  <div class="admin-layout">
+    <aside class="admin-requests-panel glass-panel">
+      <div class="panel-toolbar">
+        <input type="search" id="search-requests" data-i18n-placeholder="searchRequests" placeholder="Search requests...">
+        <div class="filter-pills">
+          <button type="button" class="filter-pill active" data-filter="all" data-i18n="filterAll">All</button>
+          <button type="button" class="filter-pill" data-filter="open" data-i18n="filterOpen">Open</button>
+          <button type="button" class="filter-pill" data-filter="closed" data-i18n="filterClosed">Closed</button>
+        </div>
+      </div>
+      <h3 data-i18n="allRequests">All Driver Requests</h3>
+      <div id="admin-requests-list" class="requests-list admin-list"></div>
+    </aside>
+
+    <main class="admin-conversation-panel glass-panel" id="conversation-panel">
+      <div class="empty-conversation" id="empty-conversation">
+        <i class="fa-solid fa-comments"></i>
+        <p data-i18n="requestDetails">Select a request to view conversation</p>
+      </div>
+      <div id="active-conversation" style="display:none">
+        <div class="conv-header" id="conv-header"></div>
+        <div id="admin-messages" class="conversation-messages"></div>
+        <form id="admin-reply-form" class="reply-form">
+          <textarea id="admin-reply-text" rows="2" data-i18n-placeholder="typeReply" required></textarea>
+          <div class="reply-actions">
+            <button type="submit" class="btn btn-primary" data-i18n="sendReply">Send</button>
+            <button type="button" id="close-request-btn" class="btn btn-secondary" data-i18n="closeRequest">Close Request</button>
+          </div>
+        </form>
+      </div>
+    </main>
+  </div>
+
+  <div id="notif-panel" class="notif-panel glass-panel" style="display:none">
+    <div class="notif-panel-header">
+      <h4 data-i18n="notifications">Notifications</h4>
+      <button type="button" id="mark-all-read" class="btn-link" data-i18n="markAllRead">Mark all read</button>
+    </div>
+    <div id="notif-list" class="notif-list"></div>
+  </div>
+
+  <div id="loading-overlay" class="loading-overlay">
+    <div class="spinner-container">
+      <div class="spinner"></div>
+      <p data-i18n="connectingSheets">Connecting to Google Sheets...</p>
+    </div>
+  </div>
+  <div id="toast-container" class="toast-container"></div>
+  <script type="module" src="admin.js"></script>
+</body>
+</html>

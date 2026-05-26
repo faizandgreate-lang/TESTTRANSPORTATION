@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#3b82f6">
+  <link rel="manifest" href="manifest.json">
+  <title>Login | Care-Pro Transportation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body class="auth-page" data-page-title="loginPageTitle">
+  <div class="auth-bg"></div>
+
+  <div class="auth-top-bar">
+    <div id="lang-toggle" class="lang-toggle"></div>
+    <button id="theme-toggle" class="icon-btn" type="button" aria-label="Toggle theme">
+      <i class="fa-solid fa-moon"></i>
+    </button>
+  </div>
+
+  <div class="auth-container">
+    <div class="auth-card glass-panel">
+      <div class="auth-logo">
+        <img src="logo.png" alt="Care-Pro" class="logo-img" onerror="this.style.display='none'">
+        <h1 data-i18n="appName">Care-Pro Transportation</h1>
+        <p data-i18n="signInSubtitle">Drivers and admin — sign in to continue</p>
+      </div>
+
+      <!-- Gmail Sign-In -->
+      <div class="gmail-section">
+        <p class="hint-text" data-i18n="gmailHint">Use the Gmail linked to your driver account</p>
+        <div id="google-signin-btn" class="google-btn-wrap"></div>
+        <button type="button" id="gmail-fallback-btn" class="btn btn-gmail full-width">
+          <i class="fa-brands fa-google"></i>
+          <span data-i18n="signInWithGmail">Sign in with Gmail</span>
+        </button>
+        <p class="hint-text small" data-i18n="gmailSignInNote">For Gmail: add your Google OAuth Client ID in config.js</p>
+      </div>
+
+      <div class="auth-divider"><span data-i18n="orDivider">or use login ID</span></div>
+
+      <form id="login-form" class="auth-form">
+        <div class="form-group">
+          <label data-i18n="loginId">Login ID</label>
+          <input type="text" id="login-id" name="loginId" autocomplete="username" required data-i18n-placeholder="loginIdPlaceholder" placeholder="e.g. khanraheem0501234567">
+        </div>
+        <div class="form-group">
+          <label data-i18n="password">Password</label>
+          <input type="password" id="login-password" name="password" autocomplete="current-password" required>
+        </div>
+        <p id="login-error" class="form-error" style="display:none;"></p>
+        <button type="submit" class="btn btn-primary full-width">
+          <i class="fa-solid fa-right-to-bracket"></i>
+          <span data-i18n="signIn">Sign In</span>
+        </button>
+      </form>
+
+      <p class="credentials-hint" data-i18n="credentialsHint">Default driver password: last 4 digits of vehicle ID. Admin: admin / carepro2026</p>
+
+      <a href="index.html" class="auth-link" data-i18n="scheduleHub">Schedule Hub (public view)</a>
+    </div>
+  </div>
+
+  <!-- Gmail driver picker (when OAuth not configured) -->
+  <div id="gmail-picker-modal" class="modal-overlay" style="display:none;">
+    <div class="modal glass-panel">
+      <h3 data-i18n="selectDriverGmail">Select your driver profile</h3>
+      <div id="gmail-driver-list" class="gmail-driver-list"></div>
+      <button type="button" class="btn btn-secondary" id="close-gmail-picker" data-i18n="back">Back</button>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+  <script type="module" src="login.js"></script>
+</body>
+</html>
