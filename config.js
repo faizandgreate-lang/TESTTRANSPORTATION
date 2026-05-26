@@ -7,8 +7,8 @@ export const APP_CONFIG = {
   // Authorized JavaScript origins: your site URL (e.g. http://localhost, https://yoursite.github.io)
   GOOGLE_CLIENT_ID: '',
 
-  ADMIN_LOGIN_ID: 'admin',
-  ADMIN_PASSWORD: 'carepro2026',
+  ADMIN_LOGIN_ID: 'care-pro-admin',
+  ADMIN_PASSWORD: 'vddf2jjwm3x7p27frhrt8bvht',
 
   SHEET_ID: '1Q-l_V0fgflNCnpR0U1w0Eqb3h0cpBYp5F326ZUZFehE',
   DRIVER_TAB_GID: '0',

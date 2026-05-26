@@ -36,7 +36,9 @@ const HEADER_MAP = {
   'vacation plan': 'vacationPlan',
   'vacation days': 'vacationDays',
   'last service date': 'lastServiceDate',
-  'next service due': 'nextServiceDue'
+  'next service due': 'nextServiceDue',
+  'id': 'customId',
+  'pw': 'customPw'
 };
 
 /** Fields shown on hub / driver details (matches Drive Schedule Tab columns) */
@@ -246,7 +248,9 @@ function rowToDriver(cells, colIndex) {
     vacationPlan: raw.vacationPlan || '',
     vacationDays: raw.vacationDays || '',
     lastServiceDate: raw.lastServiceDate || '',
-    nextServiceDue: raw.nextServiceDue || ''
+    nextServiceDue: raw.nextServiceDue || '',
+    customId: raw.customId || '',
+    customPw: raw.customPw || ''
   };
 }
 
@@ -282,7 +286,10 @@ export async function fetchCsvText(urls, label = 'sheet', validateFn = isCsvSche
   let lastError = null;
   for (const url of urls) {
     try {
-      const res = await fetch(url, { cache: 'no-store' });
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 6000);
+      const res = await fetch(url, { cache: 'no-store', signal: controller.signal });
+      clearTimeout(timeout);
       const text = await res.text();
       if (!res.ok) {
         lastError = new Error(`${label} HTTP ${res.status}`);
@@ -569,6 +576,17 @@ export function buildTripTimelineHtml(trip, labels = {}) {
         </div>
       </div>
     </div>`;
+}
+
+export function hashScheduleData(drivers, trips) {
+  const str = JSON.stringify({ drivers, trips });
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    const char = str.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash = hash & hash;
+  }
+  return hash.toString(36);
 }
 
 export async function fetchSheetData() {

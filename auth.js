@@ -68,35 +68,15 @@ export function loginWithCredentials(loginId, password) {
   return { ok: false, error: 'invalidCredentials' };
 }
 
-export function loginWithGmailProfile(driverName, email = '', contactInfo = '') {
-  const loginId = buildDriverLoginId(driverName, contactInfo);
-  const session = {
-    role: 'driver',
-    name: driverName,
-    loginId,
-    userId: loginId,
-    driverName,
-    email,
-    viaGmail: true
-  };
-  setSession(session);
-  return { ok: true, session };
-}
 
-export function loginWithGmailEmail(email) {
-  const accounts = getAccounts();
-  const match = accounts.find(a => a.email && a.email.toLowerCase() === email.toLowerCase());
-  if (match) {
-    return loginWithGmailProfile(match.driverName, email);
-  }
-  return { ok: false, error: 'gmailNotFound' };
-}
 
 export function syncAccountsFromDrivers(drivers) {
   const existing = getAccounts();
   const accounts = drivers.map(d => {
-    const loginId = buildDriverLoginId(d.driver, d.contactInfo);
-    const password = buildDriverPassword(loginId, d.contactInfo);
+    const fallbackId = buildDriverLoginId(d.driver, d.contactInfo);
+    const fallbackPw = buildDriverPassword(fallbackId, d.contactInfo);
+    const loginId = (d.customId || '').trim().toLowerCase() || fallbackId;
+    const password = (d.customPw || '').trim() || fallbackPw;
     const prev = existing.find(
       a => getNormalizedName(a.driverName) === getNormalizedName(d.driver)
     );

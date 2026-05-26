@@ -13,6 +13,13 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <!-- Custom Styles -->
   <link rel="stylesheet" href="styles.css">
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#3b82f6">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="CarePro">
+  <link rel="apple-touch-icon" href="logo.png">
 </head>
 <body data-page-title="hubPageTitle">
   <div class="hub-shell" id="hub-shell">
@@ -44,10 +51,17 @@
       </div>
     </header>
 
-    <!-- Main -->
-    <main class="hub-main">
-      <!-- List Panel -->
-      <section class="hub-panel hub-panel-list" aria-label="Driver List">
+    <!-- Content Wrapper -->
+    <div id="hub-content-wrapper" style="display:flex; flex-direction:column; height:100%; overflow:hidden;">
+      <div class="hub-tabs" style="display:flex; justify-content:center; gap:10px; padding: 0 16px 15px 16px; border-bottom: 1px solid var(--border-color);">
+        <button class="btn btn-primary" id="tab-btn-schedule" data-i18n="schedule" style="flex:1; max-width:200px">Schedule</button>
+        <button class="btn btn-secondary" id="tab-btn-announcements" data-i18n="announcements" style="flex:1; max-width:200px">Announcements</button>
+      </div>
+
+      <!-- Schedule View -->
+      <main class="hub-main" id="hub-schedule-view" style="flex:1;">
+        <!-- List Panel -->
+        <section class="hub-panel hub-panel-list" aria-label="Driver List">
         <div class="hub-stats-row">
           <div class="hub-stat">
             <span class="hub-stat-label" data-i18n="statTotal">Total</span>
@@ -150,10 +164,19 @@
             </div>
             <h2 data-i18n="welcomeHub">Welcome to Care-Pro Transportation</h2>
             <p data-i18n="welcomeHubDesc">Select a driver from the list to view their full schedule and all details from your Google Sheet.</p>
-          </div>
+            </div>
+          </section>
+      </main>
+
+      <!-- Announcements View -->
+      <main id="hub-announcements-view" style="display:none; flex:1; flex-direction:column; padding:16px; height:100%;">
+        <h3 data-i18n="announcements" style="margin-bottom:5px">Announcements</h3>
+        <p data-i18n="announcementsDesc" style="color:var(--text-muted); margin-bottom:15px;">Important updates and announcements</p>
+        <div class="glass-panel" style="flex:1; overflow:hidden; border-radius:12px; display:flex;">
+          <iframe src="https://docs.google.com/document/d/e/2PACX-1vQF6qDvLVTsDm9FcT0OtqtTeaL-v9WrZ1d3-b5B0gJ8Pk_NyQBSiG3_EO97LNeDoXE3lxFfDMDDNCja/pub?embedded=true" style="width:100%; height:100%; border:none;"></iframe>
         </div>
-      </section>
-    </main>
+      </main>
+    </div>
   </div>
 
   <!-- Loading Overlay Spinner -->
@@ -178,5 +201,7 @@
       document.dispatchEvent(new CustomEvent('hubLanguageChanged'));
     });
   </script>
+  <script src="footer.js"></script>
+  <script src="pwa-install.js"></script>
 </body>
 </html>

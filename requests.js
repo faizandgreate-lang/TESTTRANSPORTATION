@@ -101,6 +101,17 @@ function addReplyLocal(requestId, { from, fromName, text }) {
       messageKey: 'replyFromAdmin',
       preview: text.slice(0, 80)
     });
+    // Schedule 2nd notification after 15 mins
+    setTimeout(() => {
+      addNotificationLocal({
+        targetRole: 'driver',
+        targetUserId: requests[idx].driverLoginId,
+        type: 'admin_reply_reminder',
+        requestId,
+        messageKey: 'replyFromAdminReminder',
+        preview: text.slice(0, 80)
+      });
+    }, 15 * 60 * 1000);
   } else {
     addNotificationLocal({
       targetRole: 'admin',
@@ -111,6 +122,18 @@ function addReplyLocal(requestId, { from, fromName, text }) {
       messageParams: { name: fromName },
       preview: text.slice(0, 80)
     });
+    // Schedule 2nd notification after 15 mins
+    setTimeout(() => {
+      addNotificationLocal({
+        targetRole: 'admin',
+        targetUserId: 'admin',
+        type: 'driver_reply_reminder',
+        requestId,
+        messageKey: 'replyFromDriverReminder',
+        messageParams: { name: fromName },
+        preview: text.slice(0, 80)
+      });
+    }, 15 * 60 * 1000);
   }
   return requests[idx];
 }
@@ -142,6 +165,61 @@ export function subscribeAllRequests(callback) {
 
 export function subscribeDriverRequests(driverLoginId, callback) {
   return subscribeAllRequests((all) => callback(all.filter(r => r.driverLoginId === driverLoginId)));
+}
+
+// ——— Admin Messages ———
+
+const ADMIN_MESSAGES_KEY = 'carepro_admin_messages';
+
+function getAdminMessagesLocal() {
+  const raw = localStorage.getItem(ADMIN_MESSAGES_KEY);
+  if (!raw) return [];
+  try {
+    return JSON.parse(raw).sort((a, b) => b.createdAt - a.createdAt);
+  } catch {
+    return [];
+  }
+}
+
+export async function createAdminMessage(driverLoginId, text) {
+  if (await ensureBackend()) return fb.fbCreateAdminMessage(driverLoginId, text);
+  
+  const msgs = getAdminMessagesLocal();
+  const now = Date.now();
+  const msg = {
+    id: uid(),
+    driverLoginId,
+    text,
+    createdAt: now,
+    datetime: new Date(now).toISOString()
+  };
+  msgs.unshift(msg);
+  localStorage.setItem(ADMIN_MESSAGES_KEY, JSON.stringify(msgs));
+  
+  addNotificationLocal({
+    targetRole: 'driver',
+    targetUserId: driverLoginId,
+    type: 'admin_message',
+    messageKey: 'messageFromAdmin',
+    preview: text.slice(0, 80)
+  });
+  
+  return msg;
+}
+
+export function subscribeAdminMessages(driverLoginId, callback) {
+  if (isFirebaseEnabled()) {
+    let unsub = () => {};
+    initFirebase().then(async (ok) => {
+      if (ok) unsub = await fb.subscribeAdminMessagesAsync(driverLoginId, callback);
+      else callback(getAdminMessagesLocal().filter(m => m.driverLoginId === driverLoginId));
+    });
+    return () => unsub();
+  }
+  const filtered = () => getAdminMessagesLocal().filter(m => m.driverLoginId === driverLoginId);
+  callback(filtered());
+  const interval = setInterval(() => callback(filtered()), 3000);
+  return () => clearInterval(interval);
 }
 
 // ——— Notifications ———
@@ -178,6 +256,7 @@ export async function getNotificationsFor(userId, role) {
     });
   }
   return getAllNotificationsLocal().filter(n => {
+    if (n.targetRole === 'all') return true;
     if (n.targetRole !== role) return false;
     if (role === 'admin') return n.targetUserId === 'admin';
     return n.targetUserId === userId;
@@ -200,6 +279,7 @@ export function subscribeNotifications(userId, role, callback) {
 
 function filterNotifsLocal(userId, role) {
   return getAllNotificationsLocal().filter(n => {
+    if (n.targetRole === 'all') return true;
     if (n.targetRole !== role) return false;
     if (role === 'admin') return n.targetUserId === 'admin';
     return n.targetUserId === userId;
@@ -218,12 +298,31 @@ export async function markAllNotificationsRead(userId, role) {
   if (await ensureBackend()) return fb.fbMarkAllNotificationsRead(userId, role);
   const all = getAllNotificationsLocal();
   all.forEach(n => {
-    if (n.targetRole === role) {
-      if (role === 'admin' && n.targetUserId === 'admin') n.read = true;
-      if (role === 'driver' && n.targetUserId === userId) n.read = true;
+    if (n.targetRole === 'all' || n.targetRole === role) {
+      if (n.targetRole === 'all' || (role === 'admin' && n.targetUserId === 'admin') || (role === 'driver' && n.targetUserId === userId)) {
+         n.read = true;
+      }
     }
   });
   localStorage.setItem(NOTIFICATIONS_KEY, JSON.stringify(all));
+}
+
+export async function notifyScheduleChangeIfNew(hash) {
+  if (await ensureBackend()) return fb.fbNotifyScheduleChangeIfNew(hash);
+  
+  const all = getAllNotificationsLocal();
+  const alreadyNotified = all.find(n => n.type === 'schedule_change' && n.hash === hash);
+  
+  if (!alreadyNotified) {
+    addNotificationLocal({
+      targetRole: 'all',
+      targetUserId: 'all',
+      type: 'schedule_change',
+      messageKey: 'scheduleChanged',
+      preview: '',
+      hash
+    });
+  }
 }
 
 export function getUnreadCountFromList(list) {

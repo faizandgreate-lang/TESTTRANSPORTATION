@@ -11,6 +11,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="styles.css">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="CarePro">
+  <link rel="apple-touch-icon" href="logo.png">
 </head>
 <body data-page-title="driverPageTitle">
   <header class="portal-header">
@@ -19,6 +23,9 @@
       <div>
         <h1 data-i18n="driverPortal">Driver Portal</h1>
         <p id="welcome-name"></p>
+        <div id="driver-location-status" class="location-status">
+          <i class="fa-solid fa-location-crosshairs"></i> <span id="loc-status-text" data-i18n="locating">Locating...</span>
+        </div>
       </div>
     </div>
     <div class="portal-header-actions">
@@ -50,6 +57,14 @@
         <button type="button" class="portal-nav-item" data-tab="details">
           <i class="fa-solid fa-id-card"></i>
           <span data-i18n="driverDetails">My Driver Details</span>
+        </button>
+        <button type="button" class="portal-nav-item" data-tab="dutylog">
+          <i class="fa-solid fa-clipboard-list"></i>
+          <span data-i18n="dutyLog">Duty Log</span>
+        </button>
+        <button type="button" class="portal-nav-item" data-tab="messages">
+          <i class="fa-solid fa-envelope"></i>
+          <span data-i18n="messagesTab">Messages</span>
         </button>
         <a href="index.html" class="portal-nav-item link-item">
           <i class="fa-solid fa-route"></i>
@@ -115,6 +130,94 @@
       <section id="tab-details" class="portal-tab">
         <div id="driver-details-grid" class="details-grid"></div>
       </section>
+
+      <!-- Duty Log Tab -->
+      <section id="tab-dutylog" class="portal-tab">
+        <div class="duty-log-container">
+          <div class="duty-forms">
+            <div id="start-duty-panel" class="duty-panel glass-panel">
+              <h3 data-i18n="startDuty">Start Duty</h3>
+              <form id="start-duty-form">
+                <div class="form-group">
+                  <label data-i18n="driverName">Driver Name</label>
+                  <input type="text" id="dl-start-name" readonly>
+                </div>
+                <div class="form-group">
+                  <label data-i18n="busNumber">Bus Number</label>
+                  <input type="text" id="dl-start-bus" required>
+                </div>
+                <div class="form-group">
+                  <label data-i18n="busTakenFrom">Bus Taken From (Who)</label>
+                  <input type="text" id="dl-start-taken">
+                </div>
+                <div class="form-group">
+                  <label data-i18n="startDutyTime">Start Duty Time</label>
+                  <input type="time" id="dl-start-time" required>
+                </div>
+                <button type="submit" class="btn btn-primary full-width" data-i18n="saveStartDuty">Save Start Duty</button>
+              </form>
+            </div>
+            
+            <div id="end-duty-panel" class="duty-panel glass-panel" style="display:none;">
+              <h3 data-i18n="endDuty">End Duty</h3>
+              <form id="end-duty-form">
+                <input type="hidden" id="dl-active-id">
+                <div class="form-group">
+                  <label data-i18n="finishDutyTime">Finish Duty Time</label>
+                  <input type="time" id="dl-end-time" required>
+                </div>
+                <div class="form-group">
+                  <label data-i18n="busNumber">Bus Number</label>
+                  <input type="text" id="dl-end-bus" required>
+                </div>
+                <div class="form-group">
+                  <label data-i18n="busDeliveredTo">Bus Delivered To (Who)</label>
+                  <input type="text" id="dl-end-delivered">
+                </div>
+                <div class="form-group">
+                  <label data-i18n="notes">Any Notes</label>
+                  <textarea id="dl-end-notes" rows="2"></textarea>
+                </div>
+                <button type="submit" class="btn btn-warning full-width" data-i18n="saveEndDuty">Save End Duty</button>
+              </form>
+            </div>
+          </div>
+
+          <!-- Duty Log Table -->
+          <div class="glass-panel" style="margin-top: 20px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px;">
+              <h4 data-i18n="dutyLog">Duty Log</h4>
+              <div style="display:flex; gap:10px; align-items:center;">
+                <button type="button" id="duty-prev-month" class="btn btn-secondary btn-sm"><i class="fa-solid fa-chevron-left"></i></button>
+                <span id="duty-month-display" style="font-weight:600;">--</span>
+                <button type="button" id="duty-next-month" class="btn btn-secondary btn-sm"><i class="fa-solid fa-chevron-right"></i></button>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="table" id="driver-duty-table">
+                <thead>
+                  <tr>
+                    <th data-i18n="date">Date</th>
+                    <th data-i18n="startDutyTime">Start Time</th>
+                    <th data-i18n="finishDutyTime">End Time</th>
+                    <th data-i18n="busNumber">Bus #</th>
+                    <th data-i18n="busTakenFrom">Taken From</th>
+                    <th data-i18n="busDeliveredTo">Delivered To</th>
+                    <th data-i18n="notes">Notes</th>
+                  </tr>
+                </thead>
+                <tbody id="duty-logs-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Messages Tab -->
+      <section id="tab-messages" class="portal-tab">
+        <h3 data-i18n="adminMessages" style="margin-bottom:15px">Admin Messages</h3>
+        <div id="driver-messages-list" class="requests-list"></div>
+      </section>
     </main>
   </div>
 
@@ -140,6 +243,9 @@
         <textarea id="reply-text" rows="2" data-i18n-placeholder="typeReply" required></textarea>
         <button type="submit" class="btn btn-primary" data-i18n="sendReply">Send</button>
       </form>
+      <div id="driver-closed-banner" class="closed-banner" style="display:none;" data-i18n="conversationClosed">
+        <i class="fa-solid fa-lock"></i> This conversation is closed.
+      </div>
     </div>
   </div>
 
@@ -151,5 +257,7 @@
   </div>
   <div id="toast-container" class="toast-container"></div>
   <script type="module" src="driver.js"></script>
+  <script src="footer.js"></script>
+  <script src="pwa-install.js"></script>
 </body>
 </html>

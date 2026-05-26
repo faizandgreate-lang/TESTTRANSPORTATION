@@ -10,10 +10,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <script type="module" crossorigin src="/assets/driver-BVeWi7hm.js"></script>
-  <link rel="modulepreload" crossorigin href="/assets/auth-D5T0tqJQ.js">
-  <link rel="modulepreload" crossorigin href="/assets/requests-iIjs7pMj.js">
-  <link rel="stylesheet" crossorigin href="/assets/auth-CoXdw64n.css">
+  <script type="module" crossorigin src="/assets/driver-ES-I4fvo.js"></script>
+  <link rel="modulepreload" crossorigin href="/assets/auth-D9DrEGrd.js">
+  <link rel="modulepreload" crossorigin href="/assets/requests-CAWnHpL-.js">
+  <link rel="modulepreload" crossorigin href="/assets/routing-C1Br0Dba.js">
+  <link rel="stylesheet" crossorigin href="/assets/auth-t9u6MHEg.css">
 </head>
 <body data-page-title="driverPageTitle">
   <header class="portal-header">
@@ -102,6 +103,13 @@
 
       <!-- Schedule Tab -->
       <section id="tab-schedule" class="portal-tab">
+        <div class="schedule-tab-toolbar">
+          <p class="routing-live-hint" data-i18n="routingLiveHint">Live driving distance via OpenStreetMap</p>
+          <button type="button" id="refresh-routes-btn" class="btn btn-secondary btn-sm">
+            <i class="fa-solid fa-route"></i>
+            <span data-i18n="refreshRoutes">Refresh distances</span>
+          </button>
+        </div>
         <div id="driver-schedule" class="schedule-container glass-panel">
           <div class="timeline" id="driver-timeline"></div>
         </div>

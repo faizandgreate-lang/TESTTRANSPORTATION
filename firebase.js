@@ -112,6 +112,17 @@ export async function fbAddReply(requestId, { from, fromName, text }) {
       messageKey: 'replyFromAdmin',
       preview: text.slice(0, 80)
     });
+    // Schedule 2nd notification after 15 mins
+    setTimeout(() => {
+      fbAddNotification({
+        targetRole: 'driver',
+        targetUserId: reqData.driverLoginId,
+        type: 'admin_reply_reminder',
+        requestId,
+        messageKey: 'replyFromAdminReminder',
+        preview: text.slice(0, 80)
+      }).catch(console.error);
+    }, 15 * 60 * 1000);
   } else {
     await fbAddNotification({
       targetRole: 'admin',
@@ -122,6 +133,18 @@ export async function fbAddReply(requestId, { from, fromName, text }) {
       messageParams: { name: fromName },
       preview: text.slice(0, 80)
     });
+    // Schedule 2nd notification after 15 mins
+    setTimeout(() => {
+      fbAddNotification({
+        targetRole: 'admin',
+        targetUserId: 'admin',
+        type: 'driver_reply_reminder',
+        requestId,
+        messageKey: 'replyFromDriverReminder',
+        messageParams: { name: fromName },
+        preview: text.slice(0, 80)
+      }).catch(console.error);
+    }, 15 * 60 * 1000);
   }
 
   return { id: requestId, ...reqData, messages };
@@ -132,6 +155,44 @@ export async function fbCloseRequest(requestId) {
     status: 'closed',
     updatedAt: Date.now()
   });
+}
+
+export async function fbCreateAdminMessage(driverLoginId, text) {
+  const db = getDb();
+  const now = Date.now();
+  const ref = doc(collection(db, 'admin_messages'));
+  const msg = {
+    id: ref.id,
+    driverLoginId,
+    text,
+    createdAt: now,
+    datetime: new Date(now).toISOString()
+  };
+  await setDoc(ref, msg);
+
+  await fbAddNotification({
+    targetRole: 'driver',
+    targetUserId: driverLoginId,
+    type: 'admin_message',
+    messageKey: 'messageFromAdmin',
+    preview: text.slice(0, 80)
+  });
+  return msg;
+}
+
+export async function subscribeAdminMessagesAsync(driverLoginId, callback) {
+  return onSnapshot(
+    query(
+      collection(getDb(), 'admin_messages'),
+      where('driverLoginId', '==', driverLoginId),
+      orderBy('createdAt', 'desc')
+    ),
+    (snap) => callback(snap.docs.map(d => ({ ...d.data(), id: d.id }))),
+    (err) => {
+      console.error('Admin messages listener error', err);
+      callback([]);
+    }
+  );
 }
 
 export async function fbGetAllRequests() {
@@ -175,20 +236,53 @@ export async function fbAddNotification(data) {
 }
 
 export async function subscribeNotificationsAsync(userId, role, callback) {
-  const q = query(
-    collection(getDb(), 'notifications'),
-    where('targetRole', '==', role),
-    where('targetUserId', '==', role === 'admin' ? 'admin' : userId),
-    orderBy('createdAt', 'desc')
-  );
-  return onSnapshot(
-    q,
-    (snap) => callback(snap.docs.map(d => ({ id: d.id, ...d.data() }))),
-    (err) => {
-      console.error('Notifications listener error', err);
-      callback([]);
+  const db = getDb();
+  let notifsRole = [];
+  let notifsAll = [];
+
+  const update = () => {
+    const combined = [...notifsRole, ...notifsAll].sort((a, b) => b.createdAt - a.createdAt);
+    // Deduplicate just in case
+    const unique = [];
+    const seen = new Set();
+    for (const n of combined) {
+      if (!seen.has(n.id)) {
+        seen.add(n.id);
+        unique.push(n);
+      }
     }
+    callback(unique);
+  };
+
+  const unsubRole = onSnapshot(
+    query(
+      collection(db, 'notifications'),
+      where('targetRole', '==', role),
+      where('targetUserId', '==', role === 'admin' ? 'admin' : userId)
+    ),
+    (snap) => {
+      notifsRole = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      update();
+    },
+    (err) => console.error('Notifications listener error (role)', err)
   );
+
+  const unsubAll = onSnapshot(
+    query(
+      collection(db, 'notifications'),
+      where('targetRole', '==', 'all')
+    ),
+    (snap) => {
+      notifsAll = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      update();
+    },
+    (err) => console.error('Notifications listener error (all)', err)
+  );
+
+  return () => {
+    unsubRole();
+    unsubAll();
+  };
 }
 
 export async function fbMarkNotificationRead(id) {
@@ -196,16 +290,41 @@ export async function fbMarkNotificationRead(id) {
 }
 
 export async function fbMarkAllNotificationsRead(userId, role) {
-  const q = query(
-    collection(getDb(), 'notifications'),
+  const db = getDb();
+  const qRole = query(
+    collection(db, 'notifications'),
     where('targetRole', '==', role),
     where('targetUserId', '==', role === 'admin' ? 'admin' : userId),
     where('read', '==', false)
   );
-  const snap = await getDocs(q);
-  const batch = writeBatch(getDb());
-  snap.docs.forEach(d => batch.update(doc(getDb(), 'notifications', d.id), { read: true }));
+  const qAll = query(
+    collection(db, 'notifications'),
+    where('targetRole', '==', 'all'),
+    where('read', '==', false)
+  );
+  const [snapRole, snapAll] = await Promise.all([getDocs(qRole), getDocs(qAll)]);
+  
+  const batch = writeBatch(db);
+  snapRole.docs.forEach(d => batch.update(doc(db, 'notifications', d.id), { read: true }));
+  snapAll.docs.forEach(d => batch.update(doc(db, 'notifications', d.id), { read: true }));
   await batch.commit();
+}
+
+export async function fbNotifyScheduleChangeIfNew(hash) {
+  const db = getDb();
+  const docRef = doc(db, 'system_state', 'schedule_hash');
+  const snap = await getDoc(docRef);
+  
+  if (!snap.exists() || snap.data().hash !== hash) {
+    await setDoc(docRef, { hash, updatedAt: Date.now() });
+    await fbAddNotification({
+      targetRole: 'all',
+      targetUserId: 'all',
+      type: 'schedule_change',
+      messageKey: 'scheduleChanged',
+      preview: ''
+    });
+  }
 }
 
 export async function setupPushNotifications(userId) {
@@ -240,4 +359,42 @@ export async function setupPushNotifications(userId) {
     console.warn('Push setup failed', e);
     return false;
   }
+}
+
+// --- LOCATION TRACKING ---
+export async function fbSaveLocation(userId, name, lat, lon) {
+  const db = getDb();
+  await setDoc(doc(db, 'driver_locations', userId), {
+    userId,
+    name,
+    lat,
+    lon,
+    timestamp: Date.now()
+  });
+}
+
+export async function fbGetLocations() {
+  const db = getDb();
+  const snap = await getDocs(collection(db, 'driver_locations'));
+  return snap.docs.map(d => d.data());
+}
+
+// --- DUTY LOGS ---
+export async function fbSaveDutyLog(logData) {
+  const db = getDb();
+  const ref = doc(collection(db, 'duty_logs'));
+  const data = { id: ref.id, ...logData, createdAt: Date.now() };
+  await setDoc(ref, data);
+  return data;
+}
+
+export async function fbUpdateDutyLog(id, updates) {
+  const db = getDb();
+  await updateDoc(doc(db, 'duty_logs', id), updates);
+}
+
+export async function fbGetDutyLogs() {
+  const db = getDb();
+  const snap = await getDocs(collection(db, 'duty_logs'));
+  return snap.docs.map(d => d.data());
 }

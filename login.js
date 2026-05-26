@@ -1,6 +1,5 @@
-import { APP_CONFIG } from './config.js';
 import { initI18n, setupLangToggle, t, applyTranslations } from './i18n.js';
-import { getSession, loginWithCredentials, loginWithGmailEmail, loginWithGmailProfile, redirectByRole, syncAccountsFromDrivers } from './auth.js';
+import { getSession, loginWithCredentials, redirectByRole, syncAccountsFromDrivers } from './auth.js';
 import { fetchSheetData, loadScheduleCache, saveScheduleCache } from './sheets.js';
 import { transportationData } from './data.js';
 
@@ -43,79 +42,7 @@ async function loadDriversForAccounts() {
   }
 }
 
-function showGmailPicker(drivers) {
-  const modal = document.getElementById('gmail-picker-modal');
-  const list = document.getElementById('gmail-driver-list');
-  list.innerHTML = '';
-  drivers.forEach(d => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'gmail-driver-item';
-    btn.innerHTML = `
-      <span class="gdi-name">${d.driver}</span>
-      <span class="gdi-meta"><i class="fa-solid fa-car"></i> ${d.vehicle || '—'}</span>
-    `;
-    btn.addEventListener('click', () => {
-      const result = loginWithGmailProfile(d.driver, '', d.contactInfo || '');
-      if (result.ok) redirectByRole(result.session);
-    });
-    list.appendChild(btn);
-  });
-  modal.style.display = 'flex';
-}
-
-function initGoogleSignIn(drivers) {
-  const container = document.getElementById('google-signin-btn');
-  const fallbackBtn = document.getElementById('gmail-fallback-btn');
-
-  fallbackBtn?.addEventListener('click', () => showGmailPicker(drivers));
-
-  if (!APP_CONFIG.GOOGLE_CLIENT_ID) {
-    if (container) container.style.display = 'none';
-    return;
-  }
-
-  const tryRender = () => {
-    if (!window.google?.accounts?.id) return false;
-    window.google.accounts.id.initialize({
-      client_id: APP_CONFIG.GOOGLE_CLIENT_ID,
-      callback: (response) => {
-        try {
-          const payload = JSON.parse(atob(response.credential.split('.')[1]));
-          const email = payload.email;
-          const result = loginWithGmailEmail(email);
-          if (result.ok) {
-            redirectByRole(result.session);
-          } else {
-            showGmailPicker(drivers);
-            showToast(t('gmailNotFound'), 'warning');
-          }
-        } catch (e) {
-          console.error(e);
-          showToast(t('gmailNotFound'), 'error');
-        }
-      }
-    });
-    window.google.accounts.id.renderButton(container, {
-      theme: 'outline',
-      size: 'large',
-      width: 320,
-      text: 'signin_with',
-      locale: document.documentElement.lang === 'ar' ? 'ar' : 'en'
-    });
-    if (fallbackBtn) fallbackBtn.style.display = 'none';
-    return true;
-  };
-
-  if (!tryRender()) {
-    const interval = setInterval(() => {
-      if (tryRender()) clearInterval(interval);
-    }, 300);
-    setTimeout(() => clearInterval(interval), 8000);
-  }
-}
-
-document.addEventListener('DOMContentLoaded', async () => {
+document.addEventListener('DOMContentLoaded', () => {
   initI18n();
   setupLangToggle();
   initTheme();
@@ -126,13 +53,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     return;
   }
 
-  const drivers = await loadDriversForAccounts();
-  initGoogleSignIn(drivers);
-
-  document.getElementById('close-gmail-picker')?.addEventListener('click', () => {
-    document.getElementById('gmail-picker-modal').style.display = 'none';
-  });
-
+  // Register form submit immediately so UI stays responsive
   document.getElementById('login-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const loginId = document.getElementById('login-id').value;
@@ -150,4 +71,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   document.addEventListener('languageChanged', () => applyTranslations());
+
+  // Load drivers in background (non-blocking)
+  loadDriversForAccounts().catch(() => {});
 });

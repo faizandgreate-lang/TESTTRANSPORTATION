@@ -1,13 +1,15 @@
 import { initI18n, setupLangToggle, t, applyTranslations } from './i18n.js';
-import { requireAuth, logout, syncAccountsFromDrivers } from './auth.js';
+import { requireAuth, logout, syncAccountsFromDrivers, getAccounts } from './auth.js';
 import {
   addReply, closeRequest, subscribeAllRequests, subscribeNotifications,
-  getUnreadCountFromList, markNotificationRead, markAllNotificationsRead
+  getUnreadCountFromList, markNotificationRead, markAllNotificationsRead,
+  notifyScheduleChangeIfNew, createAdminMessage
 } from './requests.js';
-import { isFirebaseEnabled, initFirebase, setupPushNotifications } from './firebase.js';
-import { fetchSheetData, loadScheduleCache, saveScheduleCache } from './sheets.js';
+import { isFirebaseEnabled, initFirebase, setupPushNotifications, fbGetLocations } from './firebase.js';
+import { fetchSheetData, loadScheduleCache, saveScheduleCache, hashScheduleData } from './sheets.js';
 import { transportationData } from './data.js';
 import { APP_CONFIG } from './config.js';
+import * as DutyLog from './duty-log.js';
 
 let session = null;
 let activeRequestId = null;
@@ -111,6 +113,16 @@ function selectRequest(id) {
     <span class="badge badge-${req.status === 'open' ? 'warning' : 'success'}">${statusLabel(req.status)}</span>
   `;
 
+  const replyForm = document.getElementById('admin-reply-form');
+  const closedBanner = document.getElementById('closed-conversation-banner');
+  if (req.status === 'closed') {
+    replyForm.style.display = 'none';
+    if (closedBanner) closedBanner.style.display = 'block';
+  } else {
+    replyForm.style.display = 'flex';
+    if (closedBanner) closedBanner.style.display = 'none';
+  }
+
   const box = document.getElementById('admin-messages');
   box.innerHTML = req.messages.map(m => `
     <div class="msg-bubble ${m.from === 'admin' ? 'msg-mine' : 'msg-other'}">
@@ -158,11 +170,164 @@ function updateNotifBadge() {
   }
 }
 
+// --- LOCATION TRACKING ---
+window.fetchDriverLocation = async function(loginId) {
+  const btn = document.getElementById(`btn-loc-${loginId}`);
+  if (btn) btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+  
+  let locData = null;
+  const now = Date.now();
+  
+  if (isFirebaseEnabled()) {
+    try {
+      const fbLocs = await fbGetLocations();
+      const found = fbLocs.find(d => d.userId.toLowerCase() === loginId.toLowerCase());
+      if (found) locData = found;
+    } catch (e) {
+      console.warn('Firebase location fetch failed', e);
+    }
+  } else {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key === `carepro_driver_location_${loginId}`) {
+        try {
+          locData = JSON.parse(localStorage.getItem(key));
+          const nameData = localStorage.getItem(`carepro_driver_location_name_${loginId}`);
+          if (nameData) locData.name = nameData;
+        } catch(e) {}
+      }
+    }
+  }
+
+  const detailsEl = document.getElementById(`loc-details-${loginId}`);
+  if (detailsEl) {
+    if (locData) {
+      const minsAgo = Math.floor((now - locData.timestamp) / 60000);
+      const isActive = minsAgo < 5;
+      const statusIcon = isActive ? '<i class="fa-solid fa-satellite-dish" style="color:var(--success)"></i>' : '<i class="fa-solid fa-clock" style="color:var(--warning)"></i>';
+      const timeText = minsAgo === 0 ? 'Just now' : `${minsAgo} min ago`;
+      const nameText = locData.name || `${locData.lat.toFixed(4)}, ${locData.lon.toFixed(4)}`;
+      
+      detailsEl.innerHTML = `
+        <div style="margin-top:8px; font-size:0.85rem; color:var(--text-muted)">
+          <div style="margin-bottom:4px;"><i class="fa-solid fa-location-dot"></i> ${escapeHtml(nameText)}</div>
+          <div>${statusIcon} Last updated: ${timeText}</div>
+        </div>
+      `;
+      detailsEl.style.display = 'block';
+    } else {
+      detailsEl.innerHTML = `<div style="margin-top:8px; font-size:0.85rem; color:var(--warning)"><i class="fa-solid fa-triangle-exclamation"></i> No location data available</div>`;
+      detailsEl.style.display = 'block';
+    }
+  }
+  
+  if (btn) btn.innerHTML = 'Get Location';
+};
+
+async function renderDriverLocations() {
+  const list = document.getElementById('driver-locations-list');
+  if (!list) return;
+
+  const drivers = getAccounts();
+
+  if (drivers.length === 0) {
+    list.innerHTML = `<div class="empty-panel"><p>${t('na')}</p></div>`;
+    return;
+  }
+
+  list.innerHTML = drivers.map(d => `
+    <div class="driver-location-card" style="display:flex; flex-direction:column; gap:10px;">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <strong>${escapeHtml(d.driverName)}</strong>
+          <div style="font-size:0.8rem; color:var(--text-muted)">ID: ${escapeHtml(d.loginId.toUpperCase())}</div>
+        </div>
+        <button id="btn-loc-${d.loginId}" class="btn btn-sm btn-secondary" onclick="window.fetchDriverLocation('${d.loginId}')" data-i18n="getLocation">Get Location</button>
+      </div>
+      <div id="loc-details-${d.loginId}" style="display:none; padding-top:8px; border-top:1px solid var(--border-light);"></div>
+    </div>
+  `).join('');
+  applyTranslations(); // apply translations for any new elements
+}
+
+// --- DUTY LOGS ---
+let adminDlMonth = new Date().getMonth();
+let adminDlYear = new Date().getFullYear();
+
+async function renderAdminDutyLogs() {
+  const select = document.getElementById('admin-dl-driver-select');
+  const driverId = select.value;
+  const tbody = document.getElementById('admin-dl-tbody');
+  
+  if (!driverId) {
+    tbody.innerHTML = `<tr><td colspan="7" class="text-center">${t('selectDriverToView')}</td></tr>`;
+    return;
+  }
+
+  const driverName = select.options[select.selectedIndex].text;
+  const logs = await DutyLog.getDriverDutyLogs(driverId, adminDlMonth, adminDlYear, driverName);
+  
+  if (logs.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7" class="text-center">${t('noSheetDetails')}</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = logs.map(l => `
+    <tr>
+      <td>${l.date}</td>
+      <td>${l.startDutyTime}</td>
+      <td>${l.finishDutyTime || '-'}</td>
+      <td>${l.busNumber}</td>
+      <td>${l.busTakenFrom || '-'}</td>
+      <td>${l.busDeliveredTo || '-'}</td>
+      <td>${escapeHtml(l.notes || '-')}</td>
+    </tr>
+  `).join('');
+}
+
+async function initAdminDutyLogs() {
+  const select = document.getElementById('admin-dl-driver-select');
+  const drivers = getAccounts();
+  
+  if (drivers.length > 0) {
+    select.innerHTML = `<option value="">${t('selectDriver')}</option>` + 
+      drivers.map(d => `<option value="${d.loginId}">${escapeHtml(d.driverName)}</option>`).join('');
+  }
+
+  select.addEventListener('change', renderAdminDutyLogs);
+
+  const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const updateMonthTitle = () => {
+    const el = document.getElementById('admin-dl-month-title');
+    if (el) el.textContent = `${monthNames[adminDlMonth]} ${adminDlYear}`;
+  };
+
+  document.getElementById('admin-dl-prev-month')?.addEventListener('click', () => {
+    adminDlMonth--;
+    if (adminDlMonth < 0) { adminDlMonth = 11; adminDlYear--; }
+    updateMonthTitle();
+    renderAdminDutyLogs();
+  });
+
+  document.getElementById('admin-dl-next-month')?.addEventListener('click', () => {
+    adminDlMonth++;
+    if (adminDlMonth > 11) { adminDlMonth = 0; adminDlYear++; }
+    updateMonthTitle();
+    renderAdminDutyLogs();
+  });
+
+  updateMonthTitle();
+}
+
 async function syncSheets(showLoader = false) {
   const overlay = document.getElementById('loading-overlay');
   if (showLoader) overlay?.classList.add('active');
   try {
     const { drivers, trips } = await fetchSheetData();
+    if (trips && trips.length > 0) {
+      const hash = hashScheduleData(drivers, trips);
+      notifyScheduleChangeIfNew(hash).catch(e => console.warn('Schedule notify error', e));
+    }
     saveScheduleCache(drivers, trips);
     syncAccountsFromDrivers(drivers);
     document.getElementById('admin-stat-drivers').textContent = drivers.length;
@@ -210,8 +375,50 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   syncSheets(true);
   setInterval(() => syncSheets(false), APP_CONFIG.SYNC_INTERVAL_MS);
+  
+  initAdminDutyLogs();
+  renderDriverLocations();
+
+  // Admin Message Modal Logic
+  const msgModal = document.getElementById('admin-msg-modal');
+  document.getElementById('send-admin-msg-btn')?.addEventListener('click', () => {
+    const select = document.getElementById('admin-msg-driver');
+    if (select) {
+      const drivers = getAccounts();
+      select.innerHTML = `<option value="">--</option>` + 
+        drivers.map(d => `<option value="${d.loginId}">${escapeHtml(d.driverName)}</option>`).join('');
+    }
+    if (msgModal) msgModal.style.display = 'flex';
+  });
+  
+  document.getElementById('close-admin-msg-modal')?.addEventListener('click', () => {
+    if (msgModal) msgModal.style.display = 'none';
+  });
+
+  document.getElementById('admin-msg-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const driverId = document.getElementById('admin-msg-driver').value;
+    const text = document.getElementById('admin-msg-text').value.trim();
+    if (!driverId || !text) return;
+
+    const btn = e.target.querySelector('button[type="submit"]');
+    if (btn) btn.disabled = true;
+
+    try {
+      await createAdminMessage(driverId, text);
+      document.getElementById('admin-msg-text').value = '';
+      if (msgModal) msgModal.style.display = 'none';
+      showToast(t('messageSent') || 'Message sent successfully', 'success');
+    } catch (err) {
+      console.error(err);
+      showToast('Error sending message', 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
 
   document.getElementById('sync-sheets-btn')?.addEventListener('click', () => syncSheets(true));
+  document.getElementById('export-data-btn')?.addEventListener('click', exportAllData);
 
   document.getElementById('search-requests')?.addEventListener('input', (e) => {
     searchQuery = e.target.value.trim();
@@ -272,3 +479,58 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (activeRequestId) selectRequest(activeRequestId);
   });
 });
+
+// --- EXPORT DATA FUNCTION ---
+async function exportAllData() {
+  const btn = document.getElementById('export-data-btn');
+  const icon = btn.querySelector('i');
+  if (btn) btn.disabled = true;
+  if (icon) icon.className = 'fa-solid fa-spinner fa-spin';
+
+  try {
+    const exportData = {
+      timestamp: new Date().toISOString(),
+      scheduleData: loadScheduleCache() || {},
+      requests: allRequests,
+      dutyLogs: await DutyLog.getAllDutyLogs(),
+      locations: []
+    };
+
+    // Gather locations (Firebase or Local)
+    if (isFirebaseEnabled()) {
+      try {
+        exportData.locations = await fbGetLocations();
+      } catch (e) {
+        console.warn('Firebase locations fetch failed for export', e);
+      }
+    } else {
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key.startsWith('carepro_driver_location_') && !key.includes('_name_')) {
+          try {
+            exportData.locations.push(JSON.parse(localStorage.getItem(key)));
+          } catch(e) {}
+        }
+      }
+    }
+
+    const dataStr = JSON.stringify(exportData, null, 2);
+    const blob = new Blob([dataStr], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `carepro_export_${new Date().toISOString().split('T')[0]}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    
+    showToast('Data exported successfully', 'success');
+  } catch (err) {
+    console.error('Export failed', err);
+    showToast('Failed to export data', 'error');
+  } finally {
+    if (btn) btn.disabled = false;
+    if (icon) icon.className = 'fa-solid fa-file-export';
+  }
+}

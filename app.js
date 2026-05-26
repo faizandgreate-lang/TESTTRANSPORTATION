@@ -7,8 +7,10 @@ import {
   DRIVER_DETAIL_FIELDS,
   fetchSheetData,
   saveScheduleCache,
-  buildTripTimelineHtml
+  buildTripTimelineHtml,
+  hashScheduleData
 } from './sheets.js';
+import { notifyScheduleChangeIfNew } from './requests.js';
 import { t, getLang, dutyStatusLabel } from './i18n.js';
 import { syncAccountsFromDrivers } from './auth.js';
 import { applyLiveLegsToTimeline, clearRouteCaches } from './routing.js';
@@ -127,8 +129,28 @@ function setupEventListeners() {
   themeToggleBtn.addEventListener('click', toggleTheme);
   
   // Sync Sheets Button Handler
-  const syncBtn = document.getElementById('sync-sheets-btn');
-  syncBtn.addEventListener('click', () => syncWithGoogleSheets(false));
+  document.getElementById('sync-sheets-btn')?.addEventListener('click', () => syncWithGoogleSheets(true));
+
+  // Tab switching logic for Hub
+  const btnSchedule = document.getElementById('tab-btn-schedule');
+  const btnAnnouncements = document.getElementById('tab-btn-announcements');
+  const viewSchedule = document.getElementById('hub-schedule-view');
+  const viewAnnouncements = document.getElementById('hub-announcements-view');
+
+  if (btnSchedule && btnAnnouncements && viewSchedule && viewAnnouncements) {
+    btnSchedule.addEventListener('click', () => {
+      btnSchedule.classList.replace('btn-secondary', 'btn-primary');
+      btnAnnouncements.classList.replace('btn-primary', 'btn-secondary');
+      viewSchedule.style.display = 'flex';
+      viewAnnouncements.style.display = 'none';
+    });
+    btnAnnouncements.addEventListener('click', () => {
+      btnAnnouncements.classList.replace('btn-secondary', 'btn-primary');
+      btnSchedule.classList.replace('btn-primary', 'btn-secondary');
+      viewAnnouncements.style.display = 'flex';
+      viewSchedule.style.display = 'none';
+    });
+  }
 
   document.getElementById('refresh-routes-btn')?.addEventListener('click', () => {
     clearRouteCaches();
@@ -562,7 +584,7 @@ function renderTripSchedule(driver) {
     return;
   }
 
-  const sortedTrips = [...driverTrips].sort((a, b) => parseTimeValue(a.time) - parseTimeValue(b.time));
+  const sortedTrips = [...driverTrips];
   sortedTrips.forEach((trip, i) => {
     trip._tripIndex = i;
   });
@@ -594,6 +616,11 @@ async function syncWithGoogleSheets(isInitialLoad = false) {
   
   try {
     const { drivers: parsedDrivers, trips: parsedTrips } = await fetchSheetData();
+
+    if (parsedTrips && parsedTrips.length > 0) {
+      const hash = hashScheduleData(parsedDrivers, parsedTrips);
+      notifyScheduleChangeIfNew(hash).catch(e => console.warn('Schedule notify error', e));
+    }
 
     appState.drivers = parsedDrivers;
     appState.trips = parsedTrips.length > 0 ? parsedTrips : appState.trips;

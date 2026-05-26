@@ -11,6 +11,10 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="styles.css">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="CarePro">
+  <link rel="apple-touch-icon" href="logo.png">
 </head>
 <body data-page-title="adminPageTitle">
   <header class="portal-header">
@@ -42,10 +46,20 @@
       <span class="stat-label" data-i18n="pendingRequests">Pending</span>
       <span class="stat-value text-warning" id="admin-stat-pending">0</span>
     </div>
-    <button type="button" id="sync-sheets-btn" class="btn btn-secondary">
-      <i class="fa-solid fa-arrows-rotate"></i>
-      <span data-i18n="syncSheets">Sync Live Sheets</span>
-    </button>
+    <div style="display: flex; gap: 10px;">
+      <button type="button" id="send-admin-msg-btn" class="btn btn-primary">
+        <i class="fa-solid fa-paper-plane"></i>
+        <span data-i18n="sendMessage">Send Message</span>
+      </button>
+      <button type="button" id="export-data-btn" class="btn btn-primary">
+        <i class="fa-solid fa-file-export"></i>
+        <span>Export Data</span>
+      </button>
+      <button type="button" id="sync-sheets-btn" class="btn btn-secondary">
+        <i class="fa-solid fa-arrows-rotate"></i>
+        <span data-i18n="syncSheets">Sync Live Sheets</span>
+      </button>
+    </div>
   </div>
 
   <div class="admin-layout">
@@ -77,8 +91,50 @@
             <button type="button" id="close-request-btn" class="btn btn-secondary" data-i18n="closeRequest">Close Request</button>
           </div>
         </form>
+        <div id="closed-conversation-banner" class="closed-banner" style="display:none;" data-i18n="conversationClosed">
+          <i class="fa-solid fa-lock"></i> This conversation is closed.
+        </div>
       </div>
     </main>
+  </div>
+
+  <div class="admin-extra-panels">
+    <section class="admin-panel glass-panel" id="admin-locations-panel">
+      <h3 data-i18n="driverLocations">Live Driver Locations</h3>
+      <div id="driver-locations-list" class="locations-grid"></div>
+    </section>
+
+    <section class="admin-panel glass-panel" id="admin-duty-log-panel">
+      <h3 data-i18n="dutyLogs">Driver Duty Logs</h3>
+      <div class="duty-log-controls">
+        <select id="admin-dl-driver-select" class="form-select">
+          <option value="" data-i18n="selectDriver">Select a Driver</option>
+        </select>
+        <div class="month-nav">
+          <button type="button" id="admin-dl-prev-month" class="btn btn-secondary btn-sm">&larr; <span data-i18n="prevMonth">Prev</span></button>
+          <span id="admin-dl-month-title">Current Month</span>
+          <button type="button" id="admin-dl-next-month" class="btn btn-secondary btn-sm"><span data-i18n="nextMonth">Next</span> &rarr;</button>
+        </div>
+      </div>
+      <div class="table-responsive">
+        <table class="duty-table">
+          <thead>
+            <tr>
+              <th data-i18n="date">Date</th>
+              <th data-i18n="startDutyTime">Start Time</th>
+              <th data-i18n="finishDutyTime">End Time</th>
+              <th data-i18n="busNumber">Bus #</th>
+              <th data-i18n="busTakenFrom">Taken From</th>
+              <th data-i18n="busDeliveredTo">Delivered To</th>
+              <th data-i18n="notes">Notes</th>
+            </tr>
+          </thead>
+          <tbody id="admin-dl-tbody">
+            <tr><td colspan="7" class="text-center" data-i18n="selectDriverToView">Select a driver to view logs</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
   </div>
 
   <div id="notif-panel" class="notif-panel glass-panel" style="display:none">
@@ -89,6 +145,28 @@
     <div id="notif-list" class="notif-list"></div>
   </div>
 
+  <div id="admin-msg-modal" class="modal-overlay" style="display:none">
+    <div class="modal glass-panel">
+      <div class="modal-header">
+        <h3 data-i18n="sendMessage">Send Message</h3>
+        <button type="button" class="icon-btn" id="close-admin-msg-modal"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form id="admin-msg-form" style="margin-top: 15px;">
+        <div class="form-group">
+          <label data-i18n="selectDriverMessage">Select driver</label>
+          <select id="admin-msg-driver" class="form-select" required>
+            <option value="">--</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin-top: 15px;">
+          <label data-i18n="messageToDriver">Message</label>
+          <textarea id="admin-msg-text" rows="4" required></textarea>
+        </div>
+        <button type="submit" class="btn btn-primary full-width" style="margin-top: 15px;" data-i18n="sendReply">Send</button>
+      </form>
+    </div>
+  </div>
+
   <div id="loading-overlay" class="loading-overlay">
     <div class="spinner-container">
       <div class="spinner"></div>
@@ -97,5 +175,7 @@
   </div>
   <div id="toast-container" class="toast-container"></div>
   <script type="module" src="admin.js"></script>
+  <script src="footer.js"></script>
+  <script src="pwa-install.js"></script>
 </body>
 </html>
